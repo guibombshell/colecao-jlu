@@ -1,0 +1,7 @@
+.DS_Store
+.vercel
+__pycache__/
+*.pyc
+public/diag-*.jpg
+public/audit*.jpg
+public/final-audit-*.jpg

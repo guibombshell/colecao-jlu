@@ -1,0 +1,130 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <title>Coleção Justice League Unlimited</title>
+    <link rel="stylesheet" href="styles.css" />
+  </head>
+  <body>
+    <div id="stage" aria-label="Pôster da coleção">
+      <div id="board">
+        <canvas id="poster"></canvas>
+        <svg id="overlay" viewBox="0 0 3600 2484" aria-hidden="true">
+          <defs>
+            <filter id="ring-glow" x="-30%" y="-30%" width="160%" height="160%">
+              <feDropShadow dx="0" dy="3" stdDeviation="7.5" flood-color="#050e24" flood-opacity="0.65" />
+            </filter>
+            <filter id="pulse-glow" x="-35%" y="-35%" width="170%" height="170%">
+              <feDropShadow id="pulse-shadow" dx="0" dy="0" stdDeviation="10" flood-color="#ffd966" flood-opacity="0.85" />
+            </filter>
+          </defs>
+          <g id="hover-group" class="contour-group">
+            <path id="hover-frame" class="contour-frame" />
+            <path id="hover-stroke" class="contour-stroke" />
+          </g>
+          <g id="pulse-group" class="pulse-group">
+            <path id="pulse-stroke" class="pulse-stroke" />
+          </g>
+        </svg>
+      </div>
+    </div>
+
+    <div id="loading" role="status">
+      <div class="spinner" aria-hidden="true"></div>
+      <p id="loading-text">Carregando a coleção…</p>
+    </div>
+
+    <aside id="sidebar" class="sidebar" aria-label="Personagens marcados">
+      <div class="sidebar-head">
+        <div class="sidebar-title-wrap">
+          <h2>Personagens</h2>
+          <span id="sidebar-total" class="sidebar-badge">0</span>
+        </div>
+        <button id="sidebar-close" type="button" class="icon-btn" title="Recolher painel" aria-label="Recolher painel">›</button>
+      </div>
+      <div class="sidebar-search-wrap">
+        <input id="sidebar-search" type="search" placeholder="Buscar personagem ou lista…" autocomplete="off" />
+      </div>
+      <div id="sidebar-content" class="sidebar-content"></div>
+    </aside>
+
+    <button id="sidebar-open" type="button" class="sidebar-fab" title="Abrir lista de personagens" aria-label="Abrir lista de personagens" hidden>
+      <span class="fab-icon">☰</span>
+      <span>Personagens</span>
+      <span id="fab-count" class="pill-count">0</span>
+    </button>
+
+    <div id="hover-tags" class="hover-tags" aria-live="polite"></div>
+
+    <div id="tag-popover" class="tag-popover" role="dialog" aria-label="Detalhes do boneco" hidden>
+      <div class="popover-head">
+        <div class="popover-fig-info">
+          <img id="popover-thumb" class="popover-thumb" alt="" />
+          <span id="popover-title">Boneco</span>
+        </div>
+        <button id="popover-close" type="button" class="icon-btn" aria-label="Fechar">✕</button>
+      </div>
+      <form id="popover-name-form" class="popover-name-form">
+        <input id="popover-name-input" type="text" maxlength="40" placeholder="Nome do personagem…" autocomplete="off" />
+        <button type="submit" class="popover-name-ok" title="Salvar nome">OK</button>
+      </form>
+      <div id="popover-lists-section">
+        <div class="popover-subhead">Listas</div>
+        <div id="popover-list" class="popover-list"></div>
+        <button id="popover-add" type="button" class="popover-add">+ Nova lista</button>
+      </div>
+    </div>
+
+    <div id="list-modal" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-title" hidden>
+      <form id="list-form" class="modal-card">
+        <div class="modal-head">
+          <h2 id="modal-title">Nova lista</h2>
+          <button id="modal-close" type="button" class="icon-btn" aria-label="Fechar">✕</button>
+        </div>
+        <label class="field">
+          <span>Nome da lista</span>
+          <input id="list-name-input" type="text" maxlength="32" placeholder="Ex.: Comprados 2027" required autocomplete="off" />
+        </label>
+        <div class="field">
+          <span>Cor</span>
+          <div id="color-swatches" class="swatches" role="radiogroup" aria-label="Cor da lista"></div>
+        </div>
+        <div class="modal-actions">
+          <button id="list-delete-btn" type="button" class="danger" hidden>Excluir lista</button>
+          <div class="modal-right">
+            <button id="modal-cancel" type="button">Cancelar</button>
+            <button id="modal-save" type="submit" class="primary">Salvar</button>
+          </div>
+        </div>
+      </form>
+    </div>
+
+    <footer class="hud">
+      <div class="filter-row">
+        <div id="filter-pills" class="filter-pills" role="tablist" aria-label="Listas e filtros"></div>
+        <button id="add-list-btn" type="button" class="pill pill-add" title="Criar nova lista">+ Nova</button>
+      </div>
+      <div class="hud-bottom">
+        <div class="count">
+          <div class="count-head">
+            <span id="context-label" class="label">Coleção</span>
+            <span id="percent-label" class="percent">0%</span>
+          </div>
+          <p class="numbers"><strong id="owned-count">0</strong><span id="total-label"> de 0</span></p>
+          <div class="bar" aria-hidden="true"><div id="bar-fill"></div></div>
+        </div>
+        <p id="mode-tip" class="mode-tip">Clique em um boneco para escolher listas</p>
+        <div class="divider" aria-hidden="true"></div>
+        <div class="tools">
+          <button id="zoom-out" type="button" aria-label="Diminuir zoom" title="Diminuir (−)">−</button>
+          <button id="zoom-in" type="button" aria-label="Ampliar zoom" title="Ampliar (+)">+</button>
+          <button id="fit" type="button" title="Ajustar à tela (0)">Ajustar</button>
+          <button id="clear" type="button" class="danger" title="Limpar marcações">Limpar</button>
+        </div>
+      </div>
+    </footer>
+
+    <script src="app.js"></script>
+  </body>
+</html>
