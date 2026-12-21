@@ -1,7 +1,8 @@
 let W = 3600;
 let H = 2484;
 const STORAGE_KEY = "colecao-jlu-v3";
-const LEGACY_KEY = "colecao-jlu-v2";
+const LEGACY_KEYS = ["colecao-jlu-v2", "colecao-jlu-v1"];
+const PROD_URL = "https://colecao-jlu.vercel.app/";
 const HUD_SPACE = 132;
 const SIDEBAR_SPACE = 308;
 
@@ -42,6 +43,13 @@ const sidebarTotal = document.getElementById("sidebar-total");
 const fabCount = document.getElementById("fab-count");
 const sidebarSearch = document.getElementById("sidebar-search");
 const sidebarContent = document.getElementById("sidebar-content");
+const syncBanner = document.getElementById("sync-banner");
+const sendToVercelBtn = document.getElementById("send-to-vercel");
+const copySyncLinkBtn = document.getElementById("copy-sync-link");
+const exportJsonBtn = document.getElementById("export-json");
+const importJsonBtn = document.getElementById("import-json");
+const importFileInput = document.getElementById("import-file");
+const toastEl = document.getElementById("toast");
 
 const filterPills = document.getElementById("filter-pills");
 const addListBtn = document.getElementById("add-list-btn");
@@ -141,15 +149,18 @@ function loadState() {
 
   const lists = DEFAULT_LISTS.map((l) => ({ ...l }));
   const items = {};
-  try {
-    const legacy = JSON.parse(localStorage.getItem(LEGACY_KEY) || "[]");
-    if (Array.isArray(legacy)) {
-      for (const id of legacy) {
-        if (Number.isInteger(id)) items[id] = [lists[0].id];
+  for (const key of LEGACY_KEYS) {
+    try {
+      const legacy = JSON.parse(localStorage.getItem(key) || "[]");
+      if (Array.isArray(legacy) && legacy.length) {
+        for (const id of legacy) {
+          if (Number.isInteger(id)) items[id] = [lists[0].id];
+        }
+        break;
       }
+    } catch {
+      // ignore legacy errors
     }
-  } catch {
-    // ignore legacy errors
   }
   return { lists, items, names: {}, activeFilter: "all", sidebarOpen: defaultSidebarOpen };
 }
@@ -1235,8 +1246,158 @@ window.addEventListener("keydown", (event) => {
   }
 });
 
+let toastTimer = null;
+function showToast(msg, ms = 4200) {
+  toastEl.textContent = msg;
+  toastEl.hidden = false;
+  if (toastTimer) clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => {
+    toastEl.hidden = true;
+  }, ms);
+}
+
+function encodePayload(obj) {
+  const bytes = new TextEncoder().encode(JSON.stringify(obj));
+  let bin = "";
+  for (let i = 0; i < bytes.length; i += 1) bin += String.fromCharCode(bytes[i]);
+  return btoa(bin).replace(/\+/g, "-").replace(/\//g, "_").replace(/=+$/, "");
+}
+
+function decodePayload(str) {
+  const b64 = str.replace(/-/g, "+").replace(/_/g, "/");
+  const pad = b64.length % 4 ? "=".repeat(4 - (b64.length % 4)) : "";
+  const bin = atob(b64 + pad);
+  const bytes = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i += 1) bytes[i] = bin.charCodeAt(i);
+  return JSON.parse(new TextDecoder().decode(bytes));
+}
+
+function buildExportObject() {
+  return {
+    version: 3,
+    lists: state.lists,
+    items: state.items,
+    names: state.names,
+  };
+}
+
+function buildSyncUrl() {
+  return `${PROD_URL}#import=${encodePayload(buildExportObject())}`;
+}
+
+function mergeImportedData(data) {
+  if (!data || typeof data !== "object") return 0;
+
+  const incomingLists = Array.isArray(data.lists) ? data.lists : [];
+  const validListIds = new Set(state.lists.map((l) => l.id));
+  for (const l of incomingLists) {
+    if (!l || typeof l.id !== "string" || typeof l.name !== "string") continue;
+    const existing = getListById(l.id);
+    if (existing) {
+      existing.name = l.name;
+      if (typeof l.color === "string") existing.color = l.color;
+    } else {
+      state.lists.push({
+        id: l.id,
+        name: l.name,
+        color: typeof l.color === "string" ? l.color : COLOR_PALETTE[0],
+      });
+      validListIds.add(l.id);
+    }
+  }
+
+  let importedCount = 0;
+  if (data.items && typeof data.items === "object") {
+    for (const [k, arr] of Object.entries(data.items)) {
+      const fid = Number(k);
+      if (!Number.isInteger(fid) || !Array.isArray(arr)) continue;
+      if (pixels && (!pixels[fid] || !pixels[fid].length)) continue;
+      const clean = arr.filter((lid) => validListIds.has(lid));
+      if (!clean.length) continue;
+      const prev = state.items[fid] || [];
+      const merged = [...new Set([...prev, ...clean])];
+      state.items[fid] = merged;
+      importedCount += 1;
+    }
+  }
+
+  if (data.names && typeof data.names === "object") {
+    for (const [k, v] of Object.entries(data.names)) {
+      const fid = Number(k);
+      if (Number.isInteger(fid) && typeof v === "string" && v.trim()) {
+        state.names[fid] = v.trim();
+      }
+    }
+  }
+
+  saveState();
+  return importedCount;
+}
+
+function consumeUrlImport() {
+  const hash = location.hash || "";
+  if (!hash.startsWith("#import=")) return 0;
+  const raw = hash.slice("#import=".length);
+  try {
+    const parsed = decodePayload(raw);
+    const n = mergeImportedData(parsed);
+    history.replaceState(null, "", location.pathname + location.search);
+    return n;
+  } catch {
+    history.replaceState(null, "", location.pathname + location.search);
+    return -1;
+  }
+}
+
+sendToVercelBtn.addEventListener("click", () => {
+  const url = buildSyncUrl();
+  window.open(url, "_blank", "noopener") || (location.href = url);
+});
+
+copySyncLinkBtn.addEventListener("click", async () => {
+  const url = buildSyncUrl();
+  try {
+    await navigator.clipboard.writeText(url);
+    showToast("✓ Link com sua coleção copiado! Abra no navegador ou celular.");
+  } catch {
+    prompt("Copie o link com sua coleção:", url);
+  }
+});
+
+exportJsonBtn.addEventListener("click", () => {
+  const blob = new Blob([JSON.stringify(buildExportObject(), null, 2)], {
+    type: "application/json",
+  });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "colecao-jlu-backup.json";
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast("✓ Backup colecao-jlu-backup.json baixado!");
+});
+
+importJsonBtn.addEventListener("click", () => importFileInput.click());
+importFileInput.addEventListener("change", async () => {
+  const file = importFileInput.files && importFileInput.files[0];
+  importFileInput.value = "";
+  if (!file) return;
+  try {
+    const parsed = JSON.parse(await file.text());
+    const n = mergeImportedData(parsed);
+    rebuildFull();
+    updateHud();
+    syncHoverPreview();
+    showToast(`✓ ${n} personagem(ns) importado(s) com sucesso!`);
+  } catch {
+    showToast("Arquivo de backup inválido.");
+  }
+});
+
 async function start() {
   const v = "?v=13";
+  const isLocal = location.hostname === "127.0.0.1" || location.hostname === "localhost";
+  syncBanner.hidden = !isLocal;
+
   const [poster, ghost, maskImg, contourJson] = await Promise.all([
     loadImage(`public/poster.jpg${v}`),
     loadImage(`public/ghost.jpg${v}`),
@@ -1275,6 +1436,8 @@ async function start() {
   frame = new ImageData(W, H);
   indexFigures();
 
+  const importedFromHash = consumeUrlImport();
+
   for (const key of Object.keys(state.items)) {
     const id = Number(key);
     if (!pixels[id] || !pixels[id].length) delete state.items[key];
@@ -1285,6 +1448,12 @@ async function start() {
   updateHud();
   syncHoverPreview();
   document.body.classList.add("is-ready");
+
+  if (importedFromHash > 0) {
+    showToast(`✓ ${importedFromHash} personagem(ns) atualizado(s) nesta versão!`);
+  } else if (importedFromHash === -1) {
+    showToast("Não foi possível importar os dados do link.");
+  }
 }
 
 start().catch((error) => {

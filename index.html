@@ -43,11 +43,23 @@
         </div>
         <button id="sidebar-close" type="button" class="icon-btn" title="Recolher painel" aria-label="Recolher painel">›</button>
       </div>
+      <div id="sync-banner" class="sync-banner" hidden>
+        <p>Você está na versão local (<code>127.0.0.1</code>).</p>
+        <button id="send-to-vercel" type="button" class="primary sync-btn">Enviar coleção para a Vercel ↗</button>
+      </div>
       <div class="sidebar-search-wrap">
         <input id="sidebar-search" type="search" placeholder="Buscar personagem ou lista…" autocomplete="off" />
       </div>
       <div id="sidebar-content" class="sidebar-content"></div>
+      <div class="sidebar-foot">
+        <button id="copy-sync-link" type="button" title="Copiar link com sua coleção para abrir no celular ou outro navegador">Copiar link</button>
+        <button id="export-json" type="button" title="Baixar backup JSON">Exportar</button>
+        <button id="import-json" type="button" title="Carregar backup JSON">Importar</button>
+        <input id="import-file" type="file" accept="application/json,.json" hidden />
+      </div>
     </aside>
+
+    <div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
 
     <button id="sidebar-open" type="button" class="sidebar-fab" title="Abrir lista de personagens" aria-label="Abrir lista de personagens" hidden>
       <span class="fab-icon">☰</span>
